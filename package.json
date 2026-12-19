@@ -1,0 +1,36 @@
+{
+  "name": "agent-world",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "autostart": "bash scripts/autostart/install.sh",
+    "autostart:update": "bash scripts/autostart/update.sh",
+    "autostart:status": "bash scripts/autostart/status.sh",
+    "autostart:off": "bash scripts/autostart/uninstall.sh",
+    "phone": "bash scripts/autostart/phone.sh",
+    "phone:off": "bash scripts/autostart/phone.sh off",
+    "model:setup": "bash scripts/model-setup.sh"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.1",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}
