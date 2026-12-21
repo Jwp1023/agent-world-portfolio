@@ -32,6 +32,8 @@ Which classes to include:
 2. These classes every time, whatever their term (set "pinned": true): ${PINNED_COURSES.map((c) => `"${c}"`).join(", ")}. Match them loosely by name.
 Skip every other class.
 
+Save usage: if ${CANVAS_SNAPSHOT_FILE} already has a class with its overview and meets filled in, keep those two as they are and skip that class's syllabus call (syllabi rarely change); refresh everything else.
+
 For each class, gather:
 - overview: 2 to 4 sentences on how the class is set up: format, grading breakdown, key policies, from the syllabus and home page.
 - meets: meeting days and times if Canvas shows them, else null.

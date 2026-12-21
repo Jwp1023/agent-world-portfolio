@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { RichMarkdown } from "@/components/chat/RichMarkdown";
 import { getAgent } from "@/lib/agents/registry";
 import type { ModelDetail, ModelsState, ModelStep, ModelView } from "@/lib/models/types";
 import Console from "@/components/hud/Console";
@@ -428,7 +427,7 @@ function CompanyTab({ company, engineReady, onChanged, onRemoved }: { company: M
             <Filings detail={detail} />
           ) : detail?.[shown] ? (
             <article className="chat-md brief text-sm leading-relaxed text-cyan-50/95">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{shown === "delivery" && detail.thesisNotes ? `${detail.thesisNotes}\n\n---\n\n${detail.delivery}` : detail[shown]!}</ReactMarkdown>
+              <RichMarkdown agentId={AGENT_ID} text={shown === "delivery" && detail.thesisNotes ? `${detail.thesisNotes}\n\n---\n\n${detail.delivery}` : detail[shown]!} />
             </article>
           ) : (
             <p className="text-sm text-cyan-100/70">

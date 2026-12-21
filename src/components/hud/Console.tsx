@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { RichMarkdown } from "@/components/chat/RichMarkdown";
 import type { AgentConfig } from "@/lib/agents/types";
 import { prettyToolName, type ChatItem, type StreamEvent } from "@/lib/agents/events";
 
@@ -40,6 +39,9 @@ export default function Console({
   const [pending, setPending] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // Full screen: the chat covers the whole window. Remembered per chat.
+  const fullKey = `aw.chat.full.${agent.id}${thread ? `.${thread}` : ""}`;
+  const [full, setFull] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -74,8 +76,37 @@ export default function Console({
   }, [busyElsewhere, sending, load]);
 
   useEffect(() => {
+    const t = setTimeout(() => setFull(localStorage.getItem(fullKey) === "1"), 0);
+    return () => clearTimeout(t);
+  }, [fullKey]);
+
+  const toggleFull = useCallback(
+    (on: boolean) => {
+      setFull(on);
+      if (on) localStorage.setItem(fullKey, "1");
+      else localStorage.removeItem(fullKey);
+    },
+    [fullKey],
+  );
+
+  // Esc leaves full screen; the page behind doesn't scroll while it's up.
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") toggleFull(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [full, toggleFull]);
+
+  useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [items]);
+  }, [items, full]);
 
   const acting = sending || busyElsewhere;
 
@@ -177,7 +208,7 @@ export default function Console({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className={full ? "hud-bg fixed inset-0 z-40 flex flex-col" : "flex h-full min-h-0 flex-col"}>
       <div className="flex items-center gap-3 border-b border-cyan-400/20 px-4 py-2.5">
         <span className="grid h-9 w-9 place-items-center rounded-full border border-cyan-300/60 font-mono text-[11px] font-bold text-cyan-100">
           {agent.code}
@@ -202,11 +233,27 @@ export default function Console({
             New session
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => toggleFull(!full)}
+          title={full ? "Exit full screen (Esc)" : "Full screen"}
+          aria-label={full ? "Exit full screen" : "Full screen"}
+          aria-pressed={full}
+          className="grid h-8 w-8 shrink-0 place-items-center rounded border border-cyan-400/30 text-cyan-100 hover:bg-cyan-400/10"
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+            {full ? (
+              <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" />
+            ) : (
+              <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
+            )}
+          </svg>
+        </button>
       </div>
 
       <div
         ref={scrollRef}
-        className={`hud-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3 ${dragging ? "outline-2 -outline-offset-4 outline-dashed outline-cyan-300/70" : ""}`}
+        className={`hud-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto py-3 ${full ? "px-[max(1rem,calc((100%_-_64rem)/2))]" : "px-4"} ${dragging ? "outline-2 -outline-offset-4 outline-dashed outline-cyan-300/70" : ""}`}
         aria-live="polite"
         onDragOver={(e) => {
           if (!e.dataTransfer.types.includes("Files")) return;
@@ -274,7 +321,7 @@ export default function Console({
           e.preventDefault();
           void send(input);
         }}
-        className={`flex gap-2 p-3 ${pending.length || uploadError ? "" : "border-t border-cyan-400/20"}`}
+        className={`flex gap-2 py-3 ${full ? "px-[max(0.75rem,calc((100%_-_64rem)/2))]" : "px-3"} ${pending.length || uploadError ? "" : "border-t border-cyan-400/20"}`}
       >
         <input
           ref={fileRef}
@@ -371,7 +418,7 @@ function Item({ item, agentId }: { item: ChatItem; agentId: string }) {
   if (item.kind === "assistant") {
     return (
       <div className="chat-md max-w-[92%] text-sm leading-relaxed text-cyan-50/95">
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{item.text.replace(/\[\[LOGIN NEEDED:\s*([^|\]]+?)\s*(?:\|[^\]]*)?\]\]/gi, "🔐 Sign-in needed: $1")}</ReactMarkdown>
+        <RichMarkdown agentId={agentId} text={item.text.replace(/\[\[LOGIN NEEDED:\s*([^|\]]+?)\s*(?:\|[^\]]*)?\]\]/gi, "🔐 Sign-in needed: $1")} />
       </div>
     );
   }

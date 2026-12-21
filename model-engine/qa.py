@@ -21,8 +21,10 @@ def is_yellow(c):
 
 
 def main(path, thesis=False, catalyst=False):
-    # --catalyst: a model version with catalyst engines (inputs filled, sources in cell comments allowed).
-    thesis = thesis or catalyst
+    # --catalyst (or --thesis): a model version with thesis/catalyst engines. Jack's rule: assumptions
+    # are his, so forecast inputs stay blank; a filled yellow input is allowed only as a sourced FACT
+    # (source and date in its cell comment). Cell comments are allowed in this mode.
+    catalyst = thesis or catalyst
     out = {"file": path}
     calc = recalc(path)
     out["formula_errors"] = calc["total_errors"]
@@ -59,16 +61,16 @@ def main(path, thesis=False, catalyst=False):
                     for b in BANNED:
                         if re.search(rf"\b{re.escape(b)}\b", low):
                             phrases.append(f"{ws.title}!{c.coordinate}: {v[:60]}")
-                if ws.title in OPERATING and is_yellow(c) and v is not None and not (isinstance(v, str) and v.startswith("=")):
+                if ws.title in OPERATING and is_yellow(c) and v is not None and not (isinstance(v, str) and v.startswith("=")) and not (catalyst and c.comment):
                     filled_inputs.append(f"{ws.title}!{c.coordinate}")
     out["banned_phrases"] = phrases[:30]
     out["cell_comments"] = comments
+    # Yellow forecast inputs holding a typed value (in --catalyst mode: without a source comment). Must be empty.
     out["forecast_inputs_filled"] = filled_inputs[:30]
     out["sheets"] = wb.sheetnames
     out["quarters_grouped_on"] = sorted(grouped)
     out["scenario_toggle"] = "Scenario" in wb.defined_names and "ScenarioList" in wb.defined_names
-    # A thesis copy is supposed to have its inputs filled.
-    out["ok"] = (out["formula_errors"] == 0 and not bad and not phrases and (catalyst or comments == 0) and (thesis or not filled_inputs)
+    out["ok"] = (out["formula_errors"] == 0 and not bad and not phrases and (catalyst or comments == 0) and not filled_inputs
                  and out["scenario_toggle"] and bool(out.get("balance_check_row")))
     os.remove(calc["calculated"])
     print(json.dumps(out, indent=1, default=str))

@@ -6,7 +6,7 @@ import path from "node:path";
 import { agentDir, systemDir } from "./paths";
 import { ensureHive, hiveDir, hivePrompt } from "./hive";
 import { LOGIN_RULE } from "./alerts";
-import { approvalsOn, hookSettings, secHelperBase } from "./approvals";
+import { approvalsOn, hookSettings, privacyGuardOn, secHelperBase } from "./approvals";
 import { isUsageLimitText, parseResetTime } from "./usage-limit";
 
 /**
@@ -82,6 +82,34 @@ export interface RunOptions {
   effort?: AgentConfig["effort"];
   /** false skips Claude in Chrome for this run even if the agent has it. */
   chrome?: boolean;
+  /** "chat" compacts long conversations sooner than one-off background jobs. */
+  kind?: "chat" | "job";
+  /** macOS-protected folders Jack's message named, open for this run (privacy-check.ts foldersNamed). */
+  openFolders?: string[];
+}
+
+/**
+ * Opus 5.5 and Sonnet 5.5 have 1M-token windows, so Claude Code only
+ * compacts a conversation near 400K tokens. Every turn re-reads the whole
+ * conversation, so a long chat ends up paying for 100K+ tokens on a one-line
+ * reply. Compacting sooner keeps each turn small. Change with
+ * AGENT_COMPACT_CHAT / AGENT_COMPACT_JOB (token counts, 100000 minimum).
+ */
+function compactWindow(kind: "chat" | "job"): string {
+  const v = Number(kind === "chat" ? process.env.AGENT_COMPACT_CHAT : process.env.AGENT_COMPACT_JOB);
+  return String(Number.isFinite(v) && v >= 100_000 ? Math.round(v) : kind === "chat" ? 120_000 : 200_000);
+}
+
+/**
+ * Built-in tools no agent needs. Each tool's description is sent on every
+ * turn, and a sub-agent starts its own context from scratch, so a single
+ * sub-agent can cost as much as the whole reply. AGENT_SUBAGENTS=on brings
+ * sub-agents back.
+ */
+function disallowedTools(): string[] {
+  const off = ["NotebookEdit"];
+  if (process.env.AGENT_SUBAGENTS?.trim().toLowerCase() !== "on") off.push("Agent", "Task");
+  return off;
 }
 
 export async function* runClaudeCode(opts: RunOptions): AsyncGenerator<EngineEvent> {
@@ -101,11 +129,18 @@ export async function* runClaudeCode(opts: RunOptions): AsyncGenerator<EngineEve
     "--append-system-prompt", systemPrompt(agent, extraPrompt, useChrome),
     "--effort", opts.effort ?? agent.effort ?? "medium",
     ...permissionArgs(agent),
+    "--disallowedTools", disallowedTools().join(","),
     // The shared memory folder every agent can read and edit.
     "--add-dir", hiveDir(),
   ];
-  // Ask-first approvals, like a regular chat's Allow/Deny prompts.
-  if (accessMode() !== "full" && approvalsOn()) args.push("--settings", hookSettings(agent.id));
+  // Ask-first approvals, like a regular chat's Allow/Deny prompts, and the
+  // guard that keeps agents out of folders macOS asks Jack about.
+  const settings = hookSettings(agent.id, {
+    approvals: accessMode() !== "full" && approvalsOn(),
+    privacy: privacyGuardOn(),
+    open: opts.openFolders,
+  });
+  if (settings) args.push("--settings", settings);
   if (useChrome) args.push("--chrome");
   if (model) args.push("--model", model);
 
@@ -113,6 +148,13 @@ export async function* runClaudeCode(opts: RunOptions): AsyncGenerator<EngineEve
   const env = { ...process.env };
   delete env.ANTHROPIC_API_KEY;
   delete env.ANTHROPIC_AUTH_TOKEN;
+  // Token savers (an explicit value in .env.local wins):
+  // - the hive is the agents' memory, so Claude Code's own auto memory would
+  //   be a second copy loaded into every prompt;
+  // - agent folders aren't git repos, so the commit/PR instructions are dead weight.
+  env.CLAUDE_CODE_DISABLE_AUTO_MEMORY ??= "1";
+  env.CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS ??= "1";
+  env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = compactWindow(opts.kind ?? "job");
 
   const command = process.env.CLAUDE_PATH || "claude";
   const child = spawn(/*turbopackIgnore: true*/ command, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
@@ -234,7 +276,7 @@ export async function* runClaudeCode(opts: RunOptions): AsyncGenerator<EngineEve
           }
         }
       } else if (msg.type === "result") {
-        recordUsage(agent.id, model ?? "default", msg);
+        recordUsage(agent.id, model ?? "default", sessionId, msg);
         const denials = (msg.permission_denials as { tool_name?: string }[] | undefined) ?? [];
         const names = [...new Set(denials.map((d) => d.tool_name).filter(Boolean))] as string[];
         if (names.length) yield { type: "denied", tools: names };
@@ -261,25 +303,47 @@ export async function* runClaudeCode(opts: RunOptions): AsyncGenerator<EngineEve
  * spot. On the Claude plan nothing is billed; the dollar figure is a
  * yardstick for how much of the plan's limit a run took.
  */
-function recordUsage(agentId: string, model: string, msg: Record<string, unknown>): void {
+function recordUsage(agentId: string, model: string, sessionId: string, msg: Record<string, unknown>): void {
   const u = (msg.usage ?? {}) as Record<string, number>;
+  const file = path.join(systemDir(), "usage.jsonl");
+  // Claude Code reports the session's cost so far, so a resumed chat would
+  // count every earlier turn again. Log only what this run added.
+  const total = Number(msg.total_cost_usd ?? 0);
+  const before = lastSessionTotal(file, sessionId);
   const row = {
     at: new Date().toISOString(),
     agentId,
     model,
+    session: sessionId,
     turns: Number(msg.num_turns ?? 0),
     minutes: Math.round(Number(msg.duration_ms ?? 0) / 600) / 100,
     input: u.input_tokens ?? 0,
     cacheRead: u.cache_read_input_tokens ?? 0,
     cacheWrite: u.cache_creation_input_tokens ?? 0,
     output: u.output_tokens ?? 0,
-    apiUsd: Math.round(Number(msg.total_cost_usd ?? 0) * 100) / 100,
+    apiUsd: Math.round(Math.max(0, before !== null && total >= before ? total - before : total) * 100) / 100,
+    sessionUsd: Math.round(total * 100) / 100,
   };
   try {
-    fs.appendFileSync(/*turbopackIgnore: true*/ path.join(systemDir(), "usage.jsonl"), `${JSON.stringify(row)}\n`);
+    fs.appendFileSync(/*turbopackIgnore: true*/ file, `${JSON.stringify(row)}\n`);
   } catch {
     /* not important enough to fail a run */
   }
+}
+
+/** The session's running cost at its last logged run, or null if it has none. */
+function lastSessionTotal(file: string, sessionId: string): number | null {
+  try {
+    const lines = fs.readFileSync(/*turbopackIgnore: true*/ file, "utf8").trim().split("\n");
+    for (let i = lines.length - 1; i >= 0 && i >= lines.length - 2000; i--) {
+      if (!lines[i].includes(sessionId)) continue;
+      const v = Number((JSON.parse(lines[i]) as { sessionUsd?: number }).sessionUsd);
+      return Number.isFinite(v) ? v : null;
+    }
+  } catch {
+    /* no log yet */
+  }
+  return null;
 }
 
 function kindFromText(text: string): string | null {
@@ -313,8 +377,19 @@ function toolsNote(agent: AgentConfig): string {
   const sec = `For SEC EDGAR, never call sec.gov directly: use Agent World's SEC helper with the same path, e.g. curl -s "${secHelperBase()}/Archives/edgar/data/<cik>/<accession>/index.json" or "${secHelperBase()}/submissions/CIK<10 digits>.json" (it adds Jack's SEC contact header and paces requests).`;
   const base = `Tools: you have open internet access: search the web (WebSearch) and read any page or API (WebFetch${agent.chrome ? ", Chrome" : ""}). You can read and write files in your folder and the shared hive folder (Read, Write, Edit).`;
   if (!approvalsOn()) return `${base} Shell commands are blocked, so use the tools above. ${sec.replace(/curl -s /g, "")}`;
-  return `${base} Shell commands, Python and file changes run without asking, anywhere on the Mac. The only things that pause for Jack's Allow/Deny (which can take minutes) are putting something new onto his Mac: installing software (brew, pip, npm, npx, sudo…), git clone and similar, downloads saved outside ~/AgentWorld or temp, downloads of programs or archives (.dmg, .pkg, .zip, .sh…), and piping a download into a shell. Downloading data (JSON, HTML, PDFs, sheets) into your folder, the hive or temp is fine. Avoid the ask cases unless truly needed, and if he denies one, don't retry another way. ${sec}`;
+  return `${base} Shell commands, Python and file changes run without asking, anywhere in ~/AgentWorld and temp. The only things that pause for Jack's Allow/Deny (which can take minutes) are putting something new onto his Mac: installing software (brew, pip, npm, npx, sudo…), git clone and similar, downloads saved outside ~/AgentWorld or temp, downloads of programs or archives (.dmg, .pkg, .zip, .sh…), and piping a download into a shell. Downloading data (JSON, HTML, PDFs, sheets) into your folder, the hive or temp is fine. Avoid the ask cases unless truly needed, and if he denies one, don't retry another way. ${sec}`;
 }
+
+/** Keeps agents from setting off macOS's own access pop-ups (privacy-check.ts enforces it). */
+const PRIVACY_NOTE =
+  "Stay out of the rest of the Mac: never list, search or open the home folder (~), Desktop, Documents, Downloads, Music, Pictures/Photos, Movies, iCloud Drive/OneDrive, ~/Library or /Volumes, and never run find/grep -r/ls -R/du/mdfind over ~ or /. Each touch makes macOS pop up an access prompt for Jack, so Agent World blocks them. Everything you need is in ~/AgentWorld: your folder (files Jack attaches land in uploads/), the hive, and other agents' folders (e.g. ~/AgentWorld/office-model for models). If a file Jack mentions isn't there, ask him to attach it with 📎 instead of hunting for it. Only when Jack names one of those folders himself (\"the PDF in my Downloads\") is it open for that turn.";
+
+/** How agents put charts and visuals in a reply. The chat renders these itself (src/components/chat/RichMarkdown.tsx). */
+const VISUALS_NOTE = [
+  "Visuals: when a chart or diagram makes a point clearer than text or a table (a price history, a comparison, a trend, a mix), include one, the way a Claude chat does. Don't add one just to decorate.",
+  'Chart (preferred, cheapest): a fenced ```chart block holding JSON: {"type":"line|area|bar|hbar|stacked|pie|donut|scatter","title":"…","subtitle":"…","x":["Q1 25","Q2 25"],"series":[{"name":"Revenue","data":[1.2,1.4]}],"format":"number|percent|currency|compact|multiple","yLabel":"…","source":"…"}. Up to 8 series, one y-axis (two measures of different scale = two charts). Scatter data is [[x,y],…] (optional "xFormat"). Keep it to ~60 points or fewer; sample longer histories.',
+  "Diagram: a fenced ```svg block with a complete inline <svg> (flows, org charts, timelines). Interactive or custom visual: a fenced ```html block, shown in a sandbox that allows scripts from cdn.jsdelivr.net / unpkg.com / cdnjs.cloudflare.com but no network calls, so embed the data. An image file you made (e.g. matplotlib PNG) shows inline as ![caption](path/relative/to/your/folder.png).",
+].join(" ");
 
 function systemPrompt(agent: AgentConfig, extra?: string, chrome = false): string {
   return [
@@ -323,7 +398,9 @@ function systemPrompt(agent: AgentConfig, extra?: string, chrome = false): strin
     agent.instructions,
     "Your working folder is the current directory; keep any files you create there.",
     "Replies are shown in a chat panel: lead with the answer, keep it scannable, and use simple Markdown.",
+    VISUALS_NOTE,
     "If a tool you need is blocked, say which one and that the user can allow it in Agent World's settings.",
+    privacyGuardOn() ? PRIVACY_NOTE : "",
     chrome ? LOGIN_RULE : "",
     toolsNote(agent),
     hivePrompt(agent.id),

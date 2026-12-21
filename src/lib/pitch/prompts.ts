@@ -36,8 +36,17 @@ STYLE
 - Push back when the evidence is weak; give the strongest counter-argument.
 - End each response with Sources (title, publisher, date, link) for facts used.`;
 
+/**
+ * Jack's standing rule (12-19): a thesis put into a model must be visible in
+ * the Revenue Build or P&L and tie into the original revenue build, like HSY.
+ * Model Builder carries the full version (THESIS_VISIBLE_RULE).
+ */
+export const PITCH_THESIS_RULE = `- Jack's standing rule for every thesis that goes into a model: it must be apparent and noticeable in the Revenue Build or the income statement and tie directly into the revenue build of the base model, like his HSY model (cocoa price give-back, SNAP restrictions and recipe cost each sit as their own block under the Revenue Build, and their output rows feed the segment price, volume and margin drivers). So frame every leg as a block that feeds a named existing row (driver = baseline + thesis impact), keep the baseline separate from the thesis, and never describe a leg as "type these numbers into the existing scenario rows" or as a plug that solves to a target. Every model.thesis request and every paste-ready "Add to model" description must say, per leg, which existing row it feeds.
+- Assumptions are Jack's (his overriding rule): Model Builder builds the shell and leaves every forecast assumption blank, including every Bull/Base/Bear value, for Jack to type. Your numbers are suggestions in chat (a range with sources). Never put assumption values in a model.thesis note or a paste-ready "Add to model" description as values to enter; give only the mechanism, the row it feeds, the inputs needed and sourced facts.`;
+
 export function pitchCompanyNotes(symbol: string): string {
   return `KEEPING THE SHARED DOSSIER (companies/${symbol}.md) CURRENT
-- After Round 2, or whenever the thesis changes, update "## Thesis" (three sentences, Long/Short), "## Catalysts" (one line each: "- YYYY-MM-DD: event (source)"; these drive Jack's watchlist alerts), and "## Model inputs" (each driver as a model line with years and Bull / Base / Bear values, e.g. "- North America Confectionery price realization: 4Q-26..FY-2028 Bull 2.0% / Base 0.5% / Bear -1.0%"), so Model Builder can put the thesis into a copy of the model.
+- After Round 2, or whenever the thesis changes, update "## Thesis" (three sentences, Long/Short), "## Catalysts" (one line each: "- YYYY-MM-DD: event (source)"; these drive Jack's watchlist alerts), and "## Model inputs" (each thesis leg as its own block: a short caps name, the existing Revenue Build or P&L row it feeds in the base model, the mechanism in one line, the inputs it needs, and any verifiable facts with sources, e.g. "- PRICE GIVE-BACK → feeds North America Confectionery price realization: inputs = cocoa share of COGS (fact, 10-K), hedged cocoa cost YoY, % of savings reinvested (Jack's assumption)"). If you put your own Bull / Base / Bear estimates there, mark them "suggestion, for Jack only"; Model Builder never types them into the model.
+${PITCH_THESIS_RULE}
 - Handoffs: if there's no Ticker Lookup brief, request ticker.quick. When Jack wants the idea modeled, request model.start (no model yet), model.build (plan ready), or model.thesis (model built and Model inputs written). Tell Jack what you asked for.`;
 }

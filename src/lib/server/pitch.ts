@@ -123,10 +123,10 @@ export function pitchCompanyContext(thread: string): string | null {
   const dossier = readDossier(symbol);
   return [
     `This chat is about one company: ${c.name} (${symbol}). Start with Round 1 cards for this company (long or short angles) unless Jack asks for something else, then develop what he picks (Round 2).`,
-    dossier ? `Its shared dossier right now (companies/${symbol}.md; briefs and model files it names are in the shared folder's files/):\n${dossier.slice(0, 6000)}` : "",
+    dossier ? `Its shared dossier right now (companies/${symbol}.md; briefs and model files it names are in the shared folder's files/):\n${dossier.slice(0, 6000)}${dossier.length > 6000 ? "\n(cut here; read the file for the rest)" : ""}` : "",
     pitchCompanyNotes(symbol),
     PITCH_SPEC,
-    `Putting a thesis or catalyst into the Excel model is an option Jack uses only when he asks (in any words, e.g. "add this to the model", "model this catalyst"). Never suggest doing it unprompted beyond a passing mention, and never do it yourself. When he asks, tell him to open the "Add to model" tab on this page: Model Builder handles it there with his catalyst-engine method (mechanism and questions first, then a new model version). Give him a short, paste-ready description of the catalyst to send there: which line it hits, the causal chain, the inputs with any values or sources you have, and the timing.`,
+    `Putting a thesis or catalyst into the Excel model is an option Jack uses only when he asks (in any words, e.g. "add this to the model", "model this catalyst"). Never suggest doing it unprompted beyond a passing mention, and never do it yourself. When he asks, tell him to open the "Add to model" tab on this page: Model Builder handles it there with his catalyst-engine method (mechanism and questions first, then a new model version). Give him a short, paste-ready description of the catalyst to send there: which line it hits and the existing Revenue Build or P&L row its block feeds, the causal chain, the inputs it needs (with verifiable facts and sources, but no assumption values: Jack types those himself), and the timing. The finished model must show the thesis as visible blocks tied into the revenue build, like HSY (Jack's standing rule).`,
   ]
     .filter(Boolean)
     .join("\n\n");

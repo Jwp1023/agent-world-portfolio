@@ -17,6 +17,7 @@ import { loadConversation, saveConversation } from "./store";
 import { checkReply, findLoginMarkers, stripLoginMarkers } from "./alerts";
 import { approvalsOn } from "./approvals";
 import { attachmentNote, type Attachment } from "./uploads";
+import { foldersNamed } from "./privacy-check";
 import { formatResume, limitName } from "./usage-limit";
 import {
   clearChatPause,
@@ -64,7 +65,7 @@ async function* engine(
   history: { role: "user" | "assistant"; content: string }[],
   signal?: AbortSignal,
   extraPrompt?: string,
-  overrides: { model?: string; effort?: AgentConfig["effort"]; chrome?: boolean } = {},
+  overrides: { model?: string; effort?: AgentConfig["effort"]; chrome?: boolean; kind?: "chat" | "job"; openFolders?: string[] } = {},
 ): AsyncGenerator<EngineEvent> {
   const backend = backendSetting();
   const hasKey = Boolean(process.env.ANTHROPIC_API_KEY);
@@ -121,6 +122,11 @@ export async function* chatTurn(
   convo.lastActive = now;
   saveConversation(agent.id, convo, thread);
   const extraPrompt = threadContext(agent.id, thread);
+  // Protected Mac folders (Downloads, Desktop…) Jack named in his last few messages are open for this turn.
+  const openFolders = foldersNamed([
+    request,
+    ...convo.items.filter((i) => i.kind === "user").slice(-3).map((i) => (i as { text: string }).text),
+  ]);
   const turnStart = convo.items.length;
   log("info", `${agent.name}${thread ? ` (${threadLabel(thread)})` : ""} ← "${clip(text)}"`, agent.id);
 
@@ -145,7 +151,7 @@ export async function* chatTurn(
       convo.sessionId = sessionId;
       let retry = false;
 
-      for await (const ev of engine(agent, withLiveContext(agent.id, text), { id: sessionId, resume }, history, signal, extraPrompt, chatOverrides(agent.id, thread))) {
+      for await (const ev of engine(agent, withLiveContext(agent.id, text), { id: sessionId, resume }, history, signal, extraPrompt, { ...chatOverrides(agent.id, thread), kind: "chat", openFolders })) {
         if (ev.type === "text") {
           if (!reply) {
             reply = { id: randomUUID(), kind: "assistant", text: "", at: Date.now() };
@@ -255,12 +261,13 @@ function withLiveContext(agentId: string, text: string): string {
 }
 
 function chatOverrides(agentId: string, thread?: string | null): { model?: string } {
+  const agent = getAgent(agentId);
   if (agentId === "office-thinker") return { model: pitchModel(thread) };
   // Logging meals and answering nutrition questions doesn't need Opus.
   if (agentId === HEALTH_AGENT) return { model: "sonnet" };
   // Building a catalyst engine into the model is careful spreadsheet work.
   if (agentId === "office-model" && thread?.startsWith("c-")) return { model: "opus" };
-  return {};
+  return agent?.model ? { model: agent.model } : {};
 }
 
 function threadContext(agentId: string, thread?: string | null): string | undefined {

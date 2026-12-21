@@ -7,6 +7,42 @@ copy the pattern, not the numbers. Part C covers how this works in Agent World.
 
 ---
 
+## 00. ASSUMPTIONS ARE MINE: LEAVE THEM BLANK (Jack, 19 Dec 2026; overrides everything below)
+
+The completed model you have is a REFERENCE FOR STRUCTURE AND FORMULAS ONLY. Never copy its assumption values into a new or updated model, and never invent your own.
+
+When you add a thesis/catalyst engine (or any new forecast driver):
+1. Build the rows, labels, formulas, Bull/Base/Bear structure and links into the Revenue Build / margin build exactly as usual.
+2. Leave every FORECAST ASSUMPTION cell EMPTY: blue font on yellow fill, so I can see what to fill in. This includes:
+   - rates, shares and percentages (reinvestment %, capture rate, adoption %, reduction %, cost share of COGS, growth rates)
+   - elasticities, multiples, ramp timing and run-rate $ amounts
+   - every Bull, Base and Bear value
+   - any number that is a judgement about the future
+3. You MAY fill only verifiable FACTS, each with source and date in a cell comment: historical actuals, reported company data, published dates (e.g. regulation effective dates), population or market statistics, and FactSet/consensus figures (purple). If you're unsure whether something is a fact or a judgement, leave it blank and ask.
+4. Make the formulas handle blanks cleanly: an empty input must make that catalyst's impact = 0 (no #VALUE, #DIV/0 or broken totals), so the model still runs and shows the no-catalyst case until I fill it in. Use N() or IF(ISBLANK()) rather than wrapping everything in IFERROR.
+5. Do not "pre-fill to show it works." If you need to test the logic, use temporary values, then clear them before saving, and tell me you tested it.
+
+WHEN YOU DELIVER
+- Give me an INPUTS TO FILL table: cell, label, units, what it means, and what kind of evidence would support it (e.g. "% of cocoa savings reinvested in promotion: think peer price gaps, management commentary on promotion"). Don't suggest specific numbers unless I ask.
+- If I ask for suggestions, give a range with sources IN CHAT ONLY. Never type them into the model.
+- Confirm that with all new inputs blank, every output (revenue, EPS, price target) equals the previous version.
+
+Where anything below says to fill an input, take values from the dossier, or report a catalyst's impact, read it through this section: build the shell, fill only sourced facts, leave every assumption blank, and report the bridge from temporary test values only in chat (never saved in the file). Pitch Thinker's Bull/Base/Bear numbers in the dossier are suggestions for Jack, never values to type.
+
+---
+
+## 0. The rule that matters most (Jack, 19 Dec 2026)
+
+> "My thesis should be apparent and noticeable in either the revenue build or income statement and it ties to the revenue build created in the first model. Notice HSY: the thesis and the build under it directly ties to the revenue build. I want something similar to that."
+
+- Open the HSY reference before building and copy its shape: thesis blocks sit right under the Revenue Build segment outputs, and the segment's original driver rows (price realization r12–14, volume r16–18, gross margin) point at the blocks' output rows. A reader of the Revenue Build sees the thesis and can follow it into net sales and EPS.
+- One visible block per thesis leg, caps header named after the idea. Non-revenue legs (interest, opex, tax, share count) get their own labelled block or line in the margin build or on the P&L beside the line they change.
+- Driver = baseline + thesis impact. The base model's own driver rows stay as they are; the thesis lives only in the blocks; with a leg's inputs blank the model returns exactly to the previous version.
+- Never hide the thesis. The first GT thesis model (19 Dec 2026) is the example of what not to do: it typed post-thesis values into the existing Bull/Base/Bear input rows, solved unit growth so totals hit a target, and entered added interest as one total, so nothing in the Revenue Build or P&L showed the thesis. Jack rejected it.
+- Adding these rows is expected, not a forbidden "structure change". Append below the last used row, keep styles, group rows, never touch historicals.
+
+---
+
 ## A. Jack's spec (follow it every time)
 
 WHEN I SAY "ADD THIS THESIS / CATALYST TO THE MODEL"
@@ -91,7 +127,7 @@ Read the workbook with openpyxl to see exact formulas, formats (blue font on yel
 - Conversation first: answer step 1 (mechanism, chain, inputs, timing) and ask what's unclear. Build only after Jack confirms or answers.
 - Start from the newest version of the company's model in its folder: the highest `<SYM>_Model_vN.xlsx`, else `<SYM>_Thesis.xlsx`, else `<SYM>_Operating_Model.xlsx`. Never edit that file; save the result as the next number, `<SYM>_Model_v<N+1>.xlsx` (the first catalyst version is v2; v1 is the base model).
 - Scripts go in `models/<SYM>/work/`. Use openpyxl and keep the model's styles (copy fonts, fills, number formats and borders from neighbouring rows). Insert rows with care: re-point every formula that moves, or append the engine block below the last used row of Revenue Build, which avoids shifting anything.
-- Catalyst engines are the exception to the "no cell comments" rule: input sources and dates go in cell comments, as Jack asks.
+- Catalyst engines are the exception to the "no cell comments" rule: each filled FACT carries its source and date in a cell comment, as Jack asks. Assumption cells stay empty.
 - Revision Log: add a row to the "Revision Log" tab (create it after the last tab if the workbook has none: Date | Version | Change | Rows | By).
-- Checks: run `.venv/bin/python -I engine/qa.py models/<SYM>/<file> --catalyst` (must print "ok": true). For the switched-off check and the bridge, write temporary copies in work/ (input = 0 vs. as built), calculate them with `engine/recalc.py`, and compare revenue, gross margin, EPS and price target. Delete the temporary copies; never leave check rows in the delivered file.
+- Checks: run `.venv/bin/python -I engine/qa.py models/<SYM>/<file> --catalyst` (must print "ok": true; it fails on any filled yellow input without a source comment). For the switched-off check and the bridge, write temporary copies in work/ (input = 0 vs. as built), calculate them with `engine/recalc.py`, and compare revenue, gross margin, EPS and price target. Delete the temporary copies; never leave check rows in the delivered file.
 - Deliver in chat exactly what section 6 lists. Also write the same summary to `models/<SYM>/catalysts.md` (append a dated section) and add one line to the company's hive dossier under "Model inputs" naming the new version.

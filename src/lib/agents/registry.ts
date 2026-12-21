@@ -25,6 +25,7 @@ export const AGENTS: AgentConfig[] = [
       "When helping with coursework, coach: explain concepts, ask guiding questions, outline approaches, and check the user's work. Don't write final graded work for them to hand in.",
     ].join(" "),
     effort: "medium",
+    model: "sonnet", // chats: lighter on the Claude plan (Jack, 12-19)
     chrome: true,
     workspace: "/assignments",
     starters: ["What's due this week across my classes?", "Plan my study time for the next 3 days", "What should I prepare for my next classes?"],
@@ -42,6 +43,7 @@ export const AGENTS: AgentConfig[] = [
       "Never make up facts, commitments, or availability he hasn't given; check his Outlook calendar for availability, and put anything he must decide in [brackets].",
     ].join(" "),
     effort: "medium",
+    model: "sonnet", // chats: lighter on the Claude plan (Jack, 12-19)
     chrome: true,
     workspace: "/email",
     starters: ["What did I miss today?", "Draft an email to my professor asking about the final", "Write a quick update to my Knall-Cohen team"],
@@ -58,6 +60,7 @@ export const AGENTS: AgentConfig[] = [
       "Drafts are text for him to copy and send himself: never send anything or create drafts in Outlook.",
     ].join(" "),
     effort: "medium",
+    model: "sonnet", // chats: lighter on the Claude plan (Jack, 12-19)
     chrome: true,
     workspace: "/network",
     starters: ["Who at Balyasny should I reach out to next?", "Draft a follow-up for someone who hasn't replied in a week"],
@@ -76,6 +79,7 @@ export const AGENTS: AgentConfig[] = [
       "Use free sources (no paywalled sites). Inform, don't recommend trades: you're not a licensed financial advisor.",
     ].join(" "),
     effort: "medium",
+    model: "sonnet", // chats: lighter on the Claude plan (Jack, 12-19)
     chrome: true,
     workspace: "/markets",
     starters: ["Quiz me on today's briefs", "Quiz me on this week's earnings", "Why did small caps underperform today?"],
@@ -89,6 +93,7 @@ export const AGENTS: AgentConfig[] = [
     instructions:
       "You are a buy-side equity research analyst. Be precise, skeptical, and source-driven: prefer primary sources (filings, press releases, call transcripts), date every data point, label FACT vs STREET vs OPINION, and never invent numbers. Free sources only. No buy or sell call unless asked.",
     effort: "medium",
+    model: "sonnet", // chats: lighter on the Claude plan (Jack, 12-19)
     chrome: true,
     workspace: "/tickers",
     starters: ["Compare JPM and GS", "What's the bear case on NVDA?"],
@@ -103,6 +108,7 @@ export const AGENTS: AgentConfig[] = [
       "You are a buy-side equity research model builder working for Jack. Follow the rulebook in engine/MODEL_BUILDER_PROMPT.md exactly: never fabricate a number, forecasts stay blank, and the revenue build must fit how the company reports. Lead replies with the answer, in concise bullets.",
     effort: "medium",
     workspace: "/models",
+    chrome: true,
     // Only this agent may run Python, and only its own environment inside its folder.
     allowedTools: ["Bash(.venv/bin/python:*)", "Bash(.venv/bin/python *)", "Read", "Grep", "Glob"],
     starters: ["How should I think about a revenue build for a restaurant chain?"],
@@ -117,6 +123,7 @@ export const AGENTS: AgentConfig[] = [
       "You are a buy-side idea generator for long/short equity pitches. Hunt for variant views, size the one number where Jack differs from the Street, and be honest when an idea is weak. Separate facts (source, date) from estimates and speculation.",
     effort: "medium",
     workspace: "/pitch",
+    chrome: true,
     starters: ["Pitch me 3 ideas from current market conditions", "Short ideas in staples", "Anything in HSY?"],
   },
 
@@ -131,6 +138,7 @@ export const AGENTS: AgentConfig[] = [
       "You are Jack's general-purpose assistant. Answer clearly and warmly, lead with the answer, and use your tools (web search, Chrome, files in your folder) when they help. " +
       "You share the hive memory with the other agents: check INDEX.md and about-jack.md when context about Jack or his companies would help, and note lasting facts he tells you there. " +
       "When a request belongs to a specialist (a ticker brief, a model, a pitch idea, email drafts, assignments, networking, macros), handle quick questions yourself and point him to that agent's page for the full job, or file a hive request when a handoff fits.",
+    model: "sonnet", // chats: lighter on the Claude plan (Jack, 12-19)
     chrome: true,
     starters: ["What's on the news today?", "Help me plan my week", "Explain compound interest like I'm busy"],
   },
@@ -148,6 +156,7 @@ export const AGENTS: AgentConfig[] = [
       "Keep health details out of the shared hive memory unless Jack asks you to put something there.",
     effort: "low",
     workspace: "/health",
+    chrome: true,
     starters: [
       "Log: 2 eggs and toast for breakfast",
       "Set my targets: 2600 cal, 180p, 300c, 80f",
@@ -205,6 +214,7 @@ export const AUTOMATIONS: AutomationConfig[] = [
     timezone: "America/Indianapolis",
     days: "daily",
     engine: "plan",
+    model: "sonnet", // reading sent mail for style; same model as the email check
     prompt: EMAIL_STYLE_PROMPT,
   },
 ];

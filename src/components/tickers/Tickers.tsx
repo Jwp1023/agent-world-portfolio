@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { RichMarkdown } from "@/components/chat/RichMarkdown";
 import { getAgent } from "@/lib/agents/registry";
 import type { BriefKind, CompanyDetail, CompanyView, PricePerf, TickerData, TickersState } from "@/lib/ticker/types";
 import Console from "@/components/hud/Console";
@@ -409,7 +408,7 @@ function CompanyTab({ company, onChanged, onRemoved }: { company: CompanyView; o
           )}
           {text ? (
             <article className="chat-md brief text-sm leading-relaxed text-cyan-50/95">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+              <RichMarkdown agentId={AGENT_ID} text={text} />
             </article>
           ) : isRunning(shown) ? (
             <p className="blink font-mono text-xs text-amber-300">

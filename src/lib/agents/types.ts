@@ -24,6 +24,11 @@ export interface AgentConfig {
   role: string;
   /** Extra instructions added on top of Claude Code's own. */
   instructions: string;
+  /**
+   * Model for this agent's chats, e.g. "sonnet" (lighter on the Claude plan).
+   * Unset uses Claude Code's default (AGENT_MODEL, else your account's default).
+   */
+  model?: string;
   /** How hard Claude thinks. Defaults to "medium". */
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
   /** Give this agent Claude in Chrome (needs the Chrome extension). */

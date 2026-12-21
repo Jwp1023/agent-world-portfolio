@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { INBOX_FILE, NEVER_WRITE_IN_OUTLOOK, STYLE_FILE } from "../email/prompts";
+import { emailCheckPrompt, INBOX_FILE, NEVER_WRITE_IN_OUTLOOK, STYLE_FILE } from "../email/prompts";
 import { STYLE_GUIDE_SEED } from "../email/style-seed";
 import type { EmailCategory, EmailDraft, EmailItem, InboxSnapshot, MarketEmail, StoredEmail } from "../email/types";
 import { agentDir, systemDir } from "./paths";
@@ -165,6 +165,29 @@ export function loadEmails(): { latest: Archive["latest"]; emails: StoredEmail[]
     if (!missing) error = "The last email check saved a file that couldn't be read. Run the check again.";
   }
   return { latest: archive.latest, emails: archive.emails, error };
+}
+
+/**
+ * The scheduled check's prompt: the style refresh steps only when the guide
+ * is over a week old, and the emails earlier checks already handled (last
+ * 30 hours), so they aren't opened and re-drafted at every check.
+ */
+export function buildEmailCheckPrompt(): string {
+  const { latest, emails } = loadEmails();
+  const style = loadStyle();
+  const age = style.updatedAt ? Date.now() - Date.parse(`${style.updatedAt}T12:00:00Z`) : Infinity;
+  const styleFresh = style.ready && age < 7 * 86_400_000;
+  const since = Date.now() - 30 * 3_600_000;
+  const when = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleString("en-US", { timeZone: "America/Indianapolis", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const recent = (iso: string | null, seen: number) => (iso ? Date.parse(iso) : seen) > since;
+  const handled = latest
+    ? [
+        ...emails.filter((e) => recent(e.received, e.firstSeen)).map((e) => `${e.from}: "${e.subject}"${e.received ? ` (${when(e.received)})` : ""}`),
+        ...(readArchive().market ?? []).filter((m) => recent(m.received, m.seenAt)).map((m) => `${m.from}: "${m.subject}"${m.received ? ` (${when(m.received)})` : ""}`),
+      ]
+    : [];
+  return emailCheckPrompt({ styleFresh, handled: [...new Set(handled)].slice(0, 60) });
 }
 
 /** Market-related emails seen by Email Helper since a time (for the Markets brief). */

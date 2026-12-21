@@ -19,7 +19,7 @@ export const ACTIONS = {
   "ticker.deep": { label: "Deep brief (Ticker Lookup, Opus)", auto: false },
   "model.start": { label: "Start a model: filings + plan (Model Builder, Opus)", auto: false },
   "model.build": { label: "Build the model (Model Builder, Opus, long)", auto: false },
-  "model.thesis": { label: "Write the thesis into a model copy (Model Builder, Opus)", auto: false },
+  "model.thesis": { label: "Build the thesis shell into a model copy, inputs left for Jack (Model Builder, Opus)", auto: false },
 } as const;
 
 export type Action = keyof typeof ACTIONS;

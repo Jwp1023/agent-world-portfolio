@@ -6,7 +6,7 @@ import { isBusy, log } from "./bus";
 import { runOnce } from "./runner";
 import { resumeDue } from "./usage-pause";
 import { automationUpdate } from "./updates";
-import { ensureStyleGuide } from "./email";
+import { buildEmailCheckPrompt, ensureStyleGuide } from "./email";
 import { buildMarketsPrompt, lastCopy, saveReport } from "./markets";
 import { addFeedItem, loadAutomationState, saveAutomationState } from "./store";
 
@@ -109,7 +109,8 @@ export async function runAutomation(id: string, resumeSessionId?: string): Promi
   if (!a || running.has(id)) return false;
   running.add(id);
   try {
-    const prompt = a.id === "markets-briefing" ? await buildMarketsPrompt(a.prompt) : a.prompt;
+    const prompt =
+      a.id === "markets-briefing" ? await buildMarketsPrompt(a.prompt) : a.id === "email-check" ? buildEmailCheckPrompt() : a.prompt;
     const { ok, text } = await runOnce(a.agentId, prompt, a.name, {
       engine: a.engine,
       model: a.model,

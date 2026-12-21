@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { buildPrompt, MODEL_RULES, planPrompt, PY, thesisPrompt } from "../models/prompts";
+import { buildPrompt, MODEL_RULES, planPrompt, PY, ASSUMPTIONS_BLANK_RULE, THESIS_VISIBLE_RULE, thesisPrompt } from "../models/prompts";
 import type { ModelCompany, ModelDetail, ModelsState, ModelStep, ModelView } from "../models/types";
 import { log } from "./bus";
 import { readDossier, recordActivity, setAutoSection, shareFile } from "./hive";
@@ -19,7 +19,7 @@ export const MODEL_AGENT = "office-model";
 const RUNS = {
   plan: { model: "opus", effort: "medium" as const, label: "Model plan" },
   build: { model: "opus", effort: "high" as const, label: "Model build" },
-  thesis: { model: "opus", effort: "medium" as const, label: "Thesis into model" },
+  thesis: { model: "opus", effort: "medium" as const, label: "Thesis shell into model" },
 };
 
 export function isSymbol(s: string): boolean {
@@ -324,7 +324,7 @@ async function run({ symbol, step }: Job): Promise<void> {
     update(symbol, (x) => (x.thesisAt = Date.now()));
     shareModel(symbol);
     recordActivity(MODEL_AGENT, `Thesis written into ${symbol}_Thesis.xlsx`, symbol);
-    jobUpdate(MODEL_AGENT, `${symbol} thesis is in ${symbol}_Thesis.xlsx.`, "/models");
+    jobUpdate(MODEL_AGENT, `${symbol} thesis shell is in ${symbol}_Thesis.xlsx, inputs ready for you to fill.`, "/models");
     return;
   }
 
@@ -431,13 +431,15 @@ export function catalystContext(thread: string): string | null {
   const dossier = readDossier(symbol);
   return [
     `This is the "Add thesis / catalyst to the model" chat for ${c?.name ?? symbol} (${symbol}), opened from Pitch Thinker. Your rulebook for it is engine/CATALYST_ENGINES.md: read it fully first, and follow Jack's spec in it exactly (mechanism and questions first; build only after he confirms or answers). Its worked example is engine/reference/03_Catalyst_Engines/HSY_Model_PerryJack.xlsx (Revenue Build tab).`,
+    ASSUMPTIONS_BLANK_RULE,
+    THESIS_VISIBLE_RULE,
     latest
       ? `The company folder is ${dir}/. Newest workbook: ${dir}/${latest}. Save the result as ${dir}/${symbol}_Model_v${next}.xlsx (never overwrite an existing file). Scripts go in ${dir}/work/.`
       : `There's no built model for ${symbol} yet (${dir}/ has none). Tell Jack to build it from the Model Builder page first (Start → company tab → Build model). You can still discuss the mechanism and inputs.`,
     versions.length ? `Earlier catalyst versions: ${versions.join(", ")}. Earlier catalyst notes are in ${dir}/catalysts.md.` : "",
     `Python: ${PY} -I <script> from your folder (openpyxl; LibreOffice recalculation via engine/recalc.py and engine/qa.py --catalyst). Never edit files in engine/.`,
-    "The rest of the model rulebook still applies (engine/MODEL_BUILDER_PROMPT.md: never fabricate numbers, same formatting conventions), except that catalyst inputs carry their source and date in cell comments, as Jack asks.",
-    dossier ? `Pitch Thinker's shared dossier on ${symbol} (thesis, catalysts, model inputs):\n${dossier.slice(0, 16_000)}` : "",
+    "The rest of the model rulebook still applies (engine/MODEL_BUILDER_PROMPT.md: never fabricate numbers, same formatting conventions), except that filled facts carry their source and date in cell comments, as Jack asks.",
+    dossier ? `Pitch Thinker's shared dossier on ${symbol} (thesis, catalysts, model inputs):\n${dossier.slice(0, 16_000)}${dossier.length > 16_000 ? "\n(cut here; read the file for the rest)" : ""}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");

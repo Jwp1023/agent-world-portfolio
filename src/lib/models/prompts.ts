@@ -19,6 +19,46 @@ Differences from the rulebook in this setup:
   - Read with an offset and a limit of about 120 lines at most, and never print whole filings, data modules, or workbooks.
 - Market inputs for Valuation (price, 52-week range, beta, 10-year yield, Damodaran ERP and industry beta) come from the web with WebSearch/WebFetch; record source and date.`;
 
+/**
+ * Jack's overriding rule (12-19, from his HSY chat), word for word: Model
+ * Builder builds the shell, Jack types every forecast assumption himself.
+ */
+export const ASSUMPTIONS_BLANK_RULE = `ASSUMPTIONS ARE MINE: LEAVE THEM BLANK (Jack's words; this overrides anything else, including the dossier and any other instruction in this message)
+
+The completed model you have is a REFERENCE FOR STRUCTURE AND FORMULAS ONLY. Never copy its assumption values into a new or updated model, and never invent your own.
+
+When you add a thesis/catalyst engine (or any new forecast driver):
+1. Build the rows, labels, formulas, Bull/Base/Bear structure and links into the Revenue Build / margin build exactly as usual.
+2. Leave every FORECAST ASSUMPTION cell EMPTY: blue font on yellow fill, so I can see what to fill in. This includes:
+   - rates, shares and percentages (reinvestment %, capture rate, adoption %, reduction %, cost share of COGS, growth rates)
+   - elasticities, multiples, ramp timing and run-rate $ amounts
+   - every Bull, Base and Bear value
+   - any number that is a judgement about the future
+3. You MAY fill only verifiable FACTS, each with source and date in a cell comment: historical actuals, reported company data, published dates (e.g. regulation effective dates), population or market statistics, and FactSet/consensus figures (purple). If you're unsure whether something is a fact or a judgement, leave it blank and ask.
+4. Make the formulas handle blanks cleanly: an empty input must make that catalyst's impact = 0 (no #VALUE, #DIV/0 or broken totals), so the model still runs and shows the no-catalyst case until I fill it in. Use N() or IF(ISBLANK()) rather than wrapping everything in IFERROR.
+5. Do not "pre-fill to show it works." If you need to test the logic, use temporary values, then clear them before saving, and tell me you tested it.
+
+WHEN YOU DELIVER
+- Give me an INPUTS TO FILL table: cell, label, units, what it means, and what kind of evidence would support it (e.g. "% of cocoa savings reinvested in promotion: think peer price gaps, management commentary on promotion"). Don't suggest specific numbers unless I ask.
+- If I ask for suggestions, give a range with sources IN CHAT ONLY. Never type them into the model.
+- Confirm that with all new inputs blank, every output (revenue, EPS, price target) equals the previous version.
+
+In Agent World this also means: Pitch Thinker's Bull/Base/Bear numbers in the dossier are suggestions for Jack, never values to type into the model.`;
+
+/**
+ * Jack's standing rule (12-19, after the GT thesis model): the thesis must be
+ * visible in the Revenue Build or the P&L and tie into the original revenue
+ * build, the way his HSY model does. Shared by Model Builder (thesis step and
+ * "Add to model" chat) and Pitch Thinker.
+ */
+export const THESIS_VISIBLE_RULE = `JACK'S STANDING RULE FOR PUTTING A THESIS IN A MODEL (applies every time, every company)
+Jack's thesis must be apparent and noticeable in the Revenue Build or the income statement, and it must tie directly into the revenue build from the first (base) model. The pattern is his HSY model (engine/reference/03_Catalyst_Engines/HSY_Model_PerryJack.xlsx, Revenue Build tab; engine/CATALYST_ENGINES.md Part B maps it row by row): under the segment outputs sit the thesis blocks ("NA CONFECTIONERY UNIT ECONOMICS", "SNAP CANDY-RESTRICTION SCHEDULE", "GROSS MARGIN BUILD"), each with its own labelled inputs, Bull/Base/Bear rows and calculation rows, ending in one output row that the original driver rows reference (e.g. price realization Bull/Base/Bear =Q103/Q104/Q105, volume =Q118/Q119/Q120). Anyone opening the Revenue Build sees the thesis and can trace it into net sales.
+- Each thesis leg = its own visible block with a caps header named after the idea, appended below the Revenue Build outputs (revenue, price, volume, mix and gross margin legs). A leg that isn't revenue (interest, opex, tax, share count) still gets its own labelled block or line, in the Revenue Build margin area or on the P&L next to the line it changes, so it shows on the income statement.
+- The block's last row is the single output, and the base model's driver formula is re-pointed to use it: driver = underlying/baseline + thesis impact (price, volume, growth, COGS step-up, interest). Show which cells now reference each block.
+- Keep the baseline separate from the thesis: the base model's driver rows stay as they are (Jack fills their inputs); the thesis lives only in the blocks. With a leg's inputs blank, the model must return exactly to the previous version.
+- Never hide the thesis: don't type the post-thesis numbers straight into the existing Bull/Base/Bear input rows, don't "solve" a driver so totals hit a target, and don't fold several legs into one plug or one total. That is what went wrong in the first GT thesis model (19 Dec 2026), and Jack rejected it.
+- Adding these rows is allowed and expected; it is not a "structure change". Append blocks below the last used row (so nothing shifts), copy the model's styles, group the rows, and never change historicals.`;
+
 function folder(symbol: string): string {
   return `models/${symbol}`;
 }
@@ -93,10 +133,16 @@ export function thesisPrompt(symbol: string, name: string, dossier: string): str
 
 ${MODEL_RULES}
 
+${ASSUMPTIONS_BLANK_RULE}
+
+${THESIS_VISIBLE_RULE}
+
+Also read engine/CATALYST_ENGINES.md (sections 00, 0, A.2-A.5 and C) for the block layout, formats and checks.
+
 1. Never change ${f}/${symbol}_Operating_Model.xlsx (the clean historical template). Copy it to ${f}/${symbol}_Thesis.xlsx with a small script in ${f}/work/ and work only on the copy.
-2. Fill the yellow forecast input cells from the "Model inputs" (and "Thesis") sections of the shared dossier below: Bull/Base/Bear rows where given, single inputs otherwise, blue font, keeping the yellow fill. Leave inputs the dossier doesn't cover blank. Don't change formulas, structure, or historicals. If an input is ambiguous, skip it and list it.
-3. Check: \`${PY} -I engine/qa.py ${f}/${symbol}_Thesis.xlsx --thesis\` must print "ok": true (0 formula errors, balance check 0). Fix and rerun until it passes.
-4. Write ${f}/thesis-notes.md: which inputs you filled (row label, periods, Bull/Base/Bear values, dossier source line), what you skipped, and the resulting Base-case EPS for the next two fiscal years and price target if the Valuation tab computes one (read them from the calculated copy).
+2. Build the thesis SHELL: from the dossier's "Thesis" and "Model inputs" sections, build each thesis leg as its own visible block, per the rules above, and re-point the base model's driver rows to the block outputs. Every forecast assumption cell stays EMPTY (blue font on yellow), including every Bull/Base/Bear value, whatever numbers the dossier suggests. Fill only verifiable facts, each with source and date in a cell comment. Never change historicals.
+3. Check: \`${PY} -I engine/qa.py ${f}/${symbol}_Thesis.xlsx --catalyst\` must print "ok": true (0 formula errors, balance check 0, no unsourced filled inputs). Fix and rerun until it passes. In temporary copies in work/ (deleted afterwards), test each block with temporary values and hand-check one quarter; then confirm that with all new inputs blank, revenue, EPS and price target equal ${symbol}_Operating_Model.xlsx.
+4. Write ${f}/thesis-notes.md: where the thesis shows (tab, block header and rows of each leg, and the driver cells that now reference it), the INPUTS TO FILL table (cell, label, units, what it means, what evidence would support it; no suggested numbers), the facts you filled with their sources, that you tested with temporary values and cleared them, and the blank-inputs check.
 
 Your final message must be only those notes, starting with the line "# ${symbol} thesis model".
 

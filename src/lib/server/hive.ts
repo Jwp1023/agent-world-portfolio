@@ -114,7 +114,7 @@ function dossierSeed(symbol: string, name: string): string {
 Format: - YYYY-MM-DD: event (source)
 
 ## Model inputs
-Thesis drivers for the model, by line and year, Bull / Base / Bear.
+Thesis legs for the model: the Revenue Build or P&L row each feeds, mechanism, inputs needed, sourced facts. Assumption values are Jack's to type.
 
 ## Notes
 `;
@@ -258,7 +258,7 @@ function stableIndex(index: string): string {
 export function hivePrompt(agentId: string): string {
   const index = read(path.join(hiveDir(), "INDEX.md")) ?? "";
   return `SHARED MEMORY ("hive"). All Agent World agents share the folder ${hiveDir()}. You can read and edit files there.
-- Before working on a company, read its dossier (companies/<TICKER>.md) if one exists, and reuse what other agents found instead of searching again.
+- Before working on a company, read its dossier (companies/<TICKER>.md) if one exists, and reuse what other agents found instead of searching again. If this chat's instructions already include the dossier, use that copy instead of reading the file again (re-read only after you or another agent changed it).
 - When you learn something durable about a company (thesis, dated catalysts as "- YYYY-MM-DD: event (source)", key numbers, decisions Jack made), add it to that company's dossier under the right heading. Never edit the <!-- auto --> blocks; code maintains them. Create a dossier for a new company by copying the headings of an existing one.
 - When you learn a durable preference of Jack's, update about-jack.md (short, no duplicates). Don't write private details from emails there.
 - To ask another agent for work, write a JSON file in requests/ (any file name): {"from":"${agentId}","action":"ticker.quick|ticker.deep|model.start|model.build|model.thesis","symbol":"TICKER","note":"why"}. ticker.quick runs automatically; the others wait for Jack's OK. Tell Jack you asked.

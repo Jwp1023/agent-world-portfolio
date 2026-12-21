@@ -44,7 +44,7 @@ export const INSTALL_PLACES = [
 
 // ---------- splitting a command into words ----------
 
-interface Seg {
+export interface Seg {
   words: string[];
   /** Files this piece writes with > or >>. */
   outs: string[];
@@ -58,7 +58,7 @@ interface Seg {
  * can't follow just stays as text, which is fine because it only looks for
  * downloads and installs.
  */
-function split(src: string, vars: Map<string, string>): Seg[] {
+export function split(src: string, vars: Map<string, string>): Seg[] {
   const segs: Seg[] = [];
   let cur: Seg = { words: [], outs: [], piped: false };
   let word = "";

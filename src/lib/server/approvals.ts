@@ -17,6 +17,7 @@ import { log } from "./bus";
 import { notifyJack } from "./notify";
 import { agentDir, homeDir, systemDir } from "./paths";
 import { directSecRequest, INSTALL_PLACES, needsAsk, type InstallContext } from "./install-check";
+import { privacyBlock } from "./privacy-check";
 
 export type ApprovalStatus = "pending" | "allowed" | "denied" | "expired";
 
@@ -126,26 +127,36 @@ export function keyMatches(given: string | null): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** Set AGENT_PRIVACY=off in .env.local to stop keeping agents out of macOS-protected folders (see privacy-check.ts). */
+export function privacyGuardOn(): boolean {
+  return process.env.AGENT_PRIVACY?.trim().toLowerCase() !== "off";
+}
+
 /**
- * Claude Code settings for one run: a PermissionRequest hook for anything
- * not pre-approved. It calls this server; if it can't be reached or doesn't
- * answer in time, the action is blocked.
+ * Claude Code settings for one run:
+ * - a PreToolUse hook on file and shell tools that turns down anything
+ *   reaching into folders macOS guards with its own access pop-ups
+ *   (Music, Photos, Documents, Desktop, Downloads, iCloud…), unless Jack's
+ *   message opened that folder (`open`, place ids from foldersNamed);
+ * - a PermissionRequest hook for anything not pre-approved.
+ * Both call this server; if it can't be reached or doesn't answer in time,
+ * the action is blocked.
  */
-export function hookSettings(agentId: string): string {
+export function hookSettings(agentId: string, opts: { approvals: boolean; privacy: boolean; open?: string[] }): string | null {
   const port = process.env.PORT || "3000";
-  const url = `http://127.0.0.1:${port}/api/approvals/hook?agent=${encodeURIComponent(agentId)}`;
-  const handler = {
+  const open = opts.open?.length ? `&open=${encodeURIComponent(opts.open.join(","))}` : "";
+  const url = `http://127.0.0.1:${port}/api/approvals/hook?agent=${encodeURIComponent(agentId)}${open}`;
+  const handler = (timeout: number) => ({
     type: "http",
     url,
     headers: { "X-Agent-World-Key": hookKey() },
-    timeout: Math.round(waitMs() / 1000) + 30,
+    timeout,
     onFailure: "block",
-  };
-  return JSON.stringify({
-    hooks: {
-      PermissionRequest: [{ matcher: "*", hooks: [handler] }],
-    },
   });
+  const hooks: Record<string, object[]> = {};
+  if (opts.privacy) hooks.PreToolUse = [{ matcher: "Bash|Read|Write|Edit|MultiEdit|Glob|Grep|LS|NotebookRead|NotebookEdit", hooks: [handler(30)] }];
+  if (opts.approvals) hooks.PermissionRequest = [{ matcher: "*", hooks: [handler(Math.round(waitMs() / 1000) + 30)] }];
+  return Object.keys(hooks).length ? JSON.stringify({ hooks }) : null;
 }
 
 interface HookInput {
@@ -156,7 +167,7 @@ interface HookInput {
 }
 
 /** Answers one hook call: right away for safe reads, otherwise after Jack decides. */
-export async function answerHook(agentId: string, input: HookInput, signal: AbortSignal): Promise<object> {
+export async function answerHook(agentId: string, input: HookInput, signal: AbortSignal, open: string[] = []): Promise<object> {
   const event = input.hook_event_name === "PreToolUse" ? "PreToolUse" : "PermissionRequest";
   const reply = (allow: boolean, reason: string) =>
     event === "PreToolUse"
@@ -166,6 +177,17 @@ export async function answerHook(agentId: string, input: HookInput, signal: Abor
   const tool = input.tool_name ?? "unknown tool";
   const toolInput = input.tool_input ?? {};
   const command = typeof toolInput.command === "string" ? toolInput.command : "";
+
+  // macOS-protected folders: turned down on the spot, never a card for Jack.
+  const blocked = privacyGuardOn()
+    ? privacyBlock(tool, toolInput, { cwd: input.cwd && path.isAbsolute(input.cwd) ? input.cwd : agentDir(agentId), home: os.homedir(), open })
+    : null;
+  if (blocked) {
+    log("info", `🔒 ${agentName(agentId)} was kept out of a protected Mac folder (${describeDetail(tool, toolInput).slice(0, 80)})`, agentId);
+    return reply(false, blocked);
+  }
+  // The PreToolUse hook only guards those folders; everything else carries on as usual.
+  if (event === "PreToolUse") return {};
 
   let why: string | undefined;
   if (tool === "Bash") {

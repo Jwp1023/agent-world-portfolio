@@ -22,14 +22,33 @@ ${STYLE_STEPS}
 
 Reply in under 80 words: how many emails you read and what changed in the guide.`;
 
+/** The check's step 1 when the style guide is fresh: no need to send the refresh steps every run. */
+const STYLE_FRESH = `Step 1, writing style: read ${STYLE_FILE} in your folder before drafting. It is up to date, so don't refresh it.`;
+
+const STYLE_REFRESH = `Step 1, writing style (do this before any drafting): ${STYLE_FILE} is missing or more than 7 days old, so refresh it first.
+${STYLE_STEPS}`;
+
+/**
+ * The scheduled check. Agent World fills in step 1 (style refresh only when
+ * the guide is stale) and the emails earlier checks already handled, so a
+ * message isn't opened, re-marked unread, and re-drafted at every check.
+ */
+export function emailCheckPrompt(opts: { styleFresh: boolean; handled: string[] }): string {
+  const handled = opts.handled.length
+    ? `These unread emails were already summarized (and drafted, if they needed a reply) by an earlier check, and Agent World keeps them. Don't open them, don't mark them unread again, and leave them out of "emails" and "marketItems", unless a newer message arrived in that thread:
+${opts.handled.map((h) => `- ${h}`).join("\n")}
+`
+    : "";
+  return EMAIL_CHECK_PROMPT.replace("{{STYLE}}", opts.styleFresh ? STYLE_FRESH : STYLE_REFRESH).replace("{{HANDLED}}\n", handled);
+}
+
 export const EMAIL_CHECK_PROMPT = `Scheduled email check. ${NEVER_WRITE_IN_OUTLOOK}
 
-Step 1, writing style (do this before any drafting):
-Read ${STYLE_FILE} in your folder. If it is missing, or its "Last updated:" date is more than 7 days ago, refresh it first.
-${STYLE_STEPS}
+{{STYLE}}
 
 Step 2, read new mail:
 Open ${OUTLOOK_URL}inbox in Chrome. Look at every UNREAD email received in the last 24 hours (check both Focused and Other if both exist). Open each one to read it. Opening marks it as read, so right after reading an email that was unread, mark it as unread again (right-click it in the list, then "Mark as unread") so the user still sees it as new. That is the only change you may make in Outlook.
+{{HANDLED}}
 If Outlook shows a sign-in page, stop and reply that the user needs to sign in to Outlook in Chrome. Don't try to sign in.
 
 Step 3, check the calendar when it matters:
@@ -65,6 +84,6 @@ Step 5, save ${INBOX_FILE} in your folder (overwrite it) as valid JSON in exactl
     }
   ]
 }
-"draft" is null for action and fyi emails. If there is no new unread mail, write the file with an empty "emails" list and say so in "overview".
+"draft" is null for action and fyi emails. If there is no new unread mail (apart from the already-handled ones), write the file with an empty "emails" list and say so in "overview".
 
 Then reply in under 100 words: how many new emails, how many drafts are ready, and the most important item.`;

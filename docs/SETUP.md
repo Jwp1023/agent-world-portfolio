@@ -301,6 +301,8 @@ The push can't approve anything by itself: open Agent World on your Mac, or on y
 
 This needs Claude Code 2.1.295 or newer (run `claude update` once if yours is older). To turn the prompts off and simply block those actions, add `AGENT_APPROVALS=off` to `.env.local`.
 
+**Mac privacy pop-ups:** agents stay out of the folders macOS guards with its own "would like to access…" prompts: your Desktop, Documents, Downloads, Music, Pictures/Photos, Movies, iCloud Drive/OneDrive, `~/Library` and external drives, plus any search across your whole home folder. Agent World turns those tool calls down on the spot (no card, no Mac prompt) and tells the agent to work in `~/AgentWorld` instead. If you want an agent to use a file there, name the folder in your message ("the PDF in my Downloads") and it's open for that reply, or just attach the file with 📎. To turn this off, add `AGENT_PRIVACY=off` to `.env.local`.
+
 To allow more, edit `.env.local` (create it with `cp .env.example .env.local`), then run `npm run autostart:update`:
 
 - **Allow one tool without asking:** `AGENT_ALLOWED_TOOLS=mcp__gmail` (use the tool name shown on the Allow/Deny card; separate several with commas)
